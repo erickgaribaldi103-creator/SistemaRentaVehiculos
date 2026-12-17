@@ -1,0 +1,128 @@
+@if (!api.perfil()) {
+  <div class="login-shell">
+    <section class="login-intro"><div class="brand"><span class="monograma">A</span><span>AXITY <small>Evaluación final</small></span></div>
+      <h1>Sistema de renta de vehículos</h1><p>Gestiona la flotilla, clientes, rentas y devoluciones desde una sola plataforma.</p>
+      <div class="login-note">Entorno académico local · Acceso exclusivo de empleados</div>
+    </section>
+    <section class="login-card">
+      <h2>Iniciar sesión</h2><p class="muted">Ingresa tus credenciales de empleado.</p>
+      @if (error()) {<div class="alert error" role="alert">{{error()}}</div>}
+      <form (ngSubmit)="ingresar()" #loginForm="ngForm">
+        <label>Número de empleado<input name="numero" [(ngModel)]="numero" required autocomplete="username" maxlength="30"></label>
+        <label>Contraseña<input type="password" name="password" [(ngModel)]="password" required autocomplete="current-password" maxlength="128"></label>
+        <button type="submit" class="primary" [disabled]="!loginForm.valid||ocupada()">{{ocupada()?'Ingresando…':'Ingresar'}}</button>
+      </form>
+      <div class="demo"><strong>Acceso de demostración</strong><br>EMP001 · AxityDemo2026!</div>
+    </section>
+  </div>
+} @else {
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand"><span class="monograma">A</span><span>AXITY <small>Renta de vehículos</small></span></div>
+      <nav aria-label="Menú principal">@for (menu of menus; track menu.id) {
+        <button type="button" [class.selected]="pagina()===menu.id" (click)="ir(menu.id)">{{menu.label}}</button>
+      }</nav>
+      <div class="sidebar-bottom"><span>{{api.perfil()?.nombre}}</span><small>{{api.perfil()?.numero}} · EMPLOYEE</small><button type="button" class="logout" (click)="salir()">Cerrar sesión</button></div>
+    </aside>
+    <main class="workspace">
+      <header class="topbar"><div><span class="eyebrow">Gestión de flotilla</span><h1>{{tituloPagina()}}</h1></div><button class="secondary" type="button" [disabled]="ocupada()" (click)="actualizar()">Actualizar</button></header>
+      @if (error()) {<div class="alert error" role="alert">{{error()}}</div>}
+      @if (exito()) {<div class="alert success" role="status">{{exito()}}</div>}
+      @if (ocupada()) {<p class="muted" role="status">Procesando operación…</p>}
+      @if (pagina()==='resumen'||pagina()==='reportes') {
+        @if (reporte(); as r) {
+          <div class="metric-grid">
+            <article><span>Vehículos disponibles</span><strong>{{r.vehiculosDisponibles}}</strong><small class="green">Listos para rentar</small></article>
+            <article><span>Rentas activas</span><strong>{{r.rentasActivas}}</strong><small>En operación</small></article>
+            <article><span>En mantenimiento</span><strong>{{r.vehiculosMantenimiento}}</strong><small>Fuera de servicio</small></article>
+            <article><span>Rentas realizadas</span><strong>{{r.rentasRealizadas}}</strong><small>{{r.rentasDevueltas}} devueltas</small></article>
+          </div>
+          @if (pagina()==='resumen') {
+            <section class="panel"><div class="panel-head"><div><h2>Rentas activas</h2><p>Operaciones que aún están en curso.</p></div><button class="primary" (click)="ir('rentas');abrirRenta()">Nueva renta</button></div>
+              <div class="scroll-table"><table><thead><tr><th>Cliente</th><th>Vehículo</th><th>Fecha de devolución prevista</th><th>Total</th></tr></thead><tbody>
+                @for (r of activas();track r.id) {<tr><td>{{r.cliente}}</td><td>{{r.vehiculo}}</td><td>{{r.fin}}</td><td>{{r.total|currency:'MXN'}}</td></tr>}
+                @empty {<tr><td colspan="4" class="empty">No hay rentas activas.</td></tr>}
+              </tbody></table></div>
+            </section>
+          } @else {
+            <div class="report-grid">
+              <section class="panel"><h2>Disponibilidad de la flotilla</h2><dl><dt>Disponibles</dt><dd>{{r.vehiculosDisponibles}}</dd><dt>Rentados</dt><dd>{{r.vehiculosRentados}}</dd><dt>Mantenimiento</dt><dd>{{r.vehiculosMantenimiento}}</dd></dl></section>
+              <section class="panel"><h2>Importes contratados</h2><dl><dt>Importe total de rentas</dt><dd>{{r.importeContratado|currency:'MXN'}}</dd><dt>Importe de rentas devueltas</dt><dd>{{r.importeDevuelto|currency:'MXN'}}</dd></dl><p class="muted">Estos importes no acreditan pagos cobrados.</p></section>
+            </div>
+            <section class="panel"><h2>Historial de operaciones</h2>
+              <div class="scroll-table"><table><thead><tr><th>Renta</th><th>Cliente</th><th>Vehículo</th><th>Estado</th><th>Periodo</th><th>Total</th></tr></thead><tbody>
+                @for(r of rentas();track r.id){<tr><td>#{{r.id}}</td><td>{{r.cliente}}</td><td>{{r.vehiculo}}</td><td><span class="status" [attr.data-estado]="r.estado">{{etiqueta(r.estado)}}</span></td><td>{{r.inicio}} – {{r.fin}}</td><td>{{r.total|currency:'MXN'}}</td></tr>}
+                @empty{<tr><td colspan="6" class="empty">Todavía no hay operaciones.</td></tr>}
+              </tbody></table></div></section>
+          }
+        } @else {<section class="panel"><p>Sin datos de reportes. Pulsa Actualizar para consultar el servidor.</p></section>}
+      }
+      @if(pagina()==='clientes'){
+        <section class="panel">
+          <div class="panel-head"><div><h2>Clientes registrados</h2><p>Consulta y administra los datos de clientes.</p></div><button class="primary" (click)="abrirCliente()">Nuevo cliente</button></div>
+          @if(mostrarCliente){
+            <form class="edit-form" (ngSubmit)="guardarCliente()" #f="ngForm"><h3>{{clienteId===null?'Registrar cliente':'Editar cliente'}}</h3>
+              <div class="form-grid">
+                <label>Nombre completo<input name="nombre" [(ngModel)]="clienteForm.nombre" required maxlength="150"></label>
+                <label>Teléfono<input name="telefono" [(ngModel)]="clienteForm.telefono" required maxlength="30" minlength="7"></label>
+                <label>Fecha de nacimiento<input type="date" name="fecha" [(ngModel)]="clienteForm.fechaNacimiento" required [max]="hoy"></label>
+                <label>Dirección<input name="direccion" [(ngModel)]="clienteForm.direccion" required maxlength="250"></label>
+              </div><div class="actions"><button type="submit" class="primary" [disabled]="!f.valid||ocupada()">Guardar</button><button type="button" class="secondary" (click)="mostrarCliente=false">Cancelar</button></div>
+            </form>
+          }
+          <div class="scroll-table"><table><thead><tr><th>Nombre</th><th>Teléfono</th><th>Fecha de nacimiento</th><th>Dirección</th><th>Acciones</th></tr></thead><tbody>
+            @for(c of clientes();track c.id){<tr><td class="emphasis">{{c.nombre}}</td><td>{{c.telefono}}</td><td>{{c.fechaNacimiento}}</td><td>{{c.direccion}}</td><td><div class="actions"><button class="text-button" (click)="abrirCliente(c)">Editar</button><button class="text-button danger" (click)="eliminarCliente(c)">Eliminar</button></div></td></tr>}
+            @empty{<tr><td colspan="5" class="empty">No hay clientes registrados.</td></tr>}
+          </tbody></table></div>
+        </section>
+      }
+      @if(pagina()==='vehiculos'){
+        <section class="panel"><div class="panel-head"><div><h2>Flotilla de vehículos</h2><p>Disponibilidad, tarifas y condición actual.</p></div><button class="primary" (click)="abrirVehiculo()">Nuevo vehículo</button></div>
+          @if(mostrarVehiculo){
+            <form class="edit-form" (ngSubmit)="guardarVehiculo()" #f="ngForm"><h3>{{vehiculoId===null?'Registrar vehículo':'Editar vehículo'}}</h3><div class="form-grid">
+              <label>Placa<input name="placa" [(ngModel)]="vehiculoForm.placa" required maxlength="20"></label>
+              <label>Marca<input name="marca" [(ngModel)]="vehiculoForm.marca" required maxlength="70"></label>
+              <label>Modelo<input name="modelo" [(ngModel)]="vehiculoForm.modelo" required maxlength="70"></label>
+              <label>Año<input type="number" name="anio" [(ngModel)]="vehiculoForm.anio" min="1900" max="2100" required></label>
+              <label>Categoría<select name="categoria" [(ngModel)]="vehiculoForm.categoriaId" required>@for(c of categorias();track c.id){<option [ngValue]="c.id">{{c.nombre}}</option>}</select></label>
+              <label>Tarifa diaria (MXN)<input type="number" name="tarifa" [(ngModel)]="vehiculoForm.tarifa" min="0.01" step=".01" required></label>
+              <label>Estado<select name="estado" [(ngModel)]="vehiculoForm.estado"><option value="DISPONIBLE">Disponible</option><option value="MANTENIMIENTO">Mantenimiento</option></select></label>
+              <label>Condición<input name="condicion" [(ngModel)]="vehiculoForm.condicion" required maxlength="300"></label>
+            </div><div class="actions"><button type="submit" class="primary" [disabled]="!f.valid||ocupada()">Guardar</button><button type="button" class="secondary" (click)="mostrarVehiculo=false">Cancelar</button></div></form>
+          }
+          <div class="scroll-table"><table><thead><tr><th>Vehículo / placa</th><th>Categoría</th><th>Tarifa diaria</th><th>Estado</th><th>Condición</th><th>Acciones</th></tr></thead><tbody>
+            @for(v of vehiculos();track v.id){<tr><td class="emphasis">{{v.marca}} {{v.modelo}} · {{v.anio}}<small class="block muted">{{v.placa}}</small></td><td>{{v.categoria}}</td><td>{{v.tarifa|currency:'MXN'}}</td><td><span class="status" [attr.data-estado]="v.estado">{{etiqueta(v.estado)}}</span></td><td>{{v.condicion}}</td><td><div class="actions"><button class="text-button" [disabled]="v.estado==='RENTADO'" (click)="abrirVehiculo(v)">Editar</button><button class="text-button danger" [disabled]="v.estado==='RENTADO'" (click)="eliminarVehiculo(v)">Eliminar</button></div></td></tr>}
+            @empty{<tr><td colspan="6" class="empty">No hay vehículos registrados.</td></tr>}
+          </tbody></table></div>
+        </section>
+      }
+      @if(pagina()==='rentas'){
+        <section class="panel"><div class="panel-head"><div><h2>Operaciones de renta</h2><p>Registra la entrega y devolución de vehículos.</p></div><button class="primary" [disabled]="disponibles().length===0||clientes().length===0" (click)="abrirRenta()">Nueva renta</button></div>
+          @if(disponibles().length===0||clientes().length===0){<p class="muted">Para iniciar una renta debe existir un cliente y un vehículo disponible.</p>}
+          @if(mostrarRenta){
+            <form class="edit-form" (ngSubmit)="guardarRenta()" #f="ngForm"><h3>Registrar renta</h3><div class="form-grid">
+              <label>Cliente<select name="clienteId" [(ngModel)]="rentaForm.clienteId" required>@for(c of clientes();track c.id){<option [ngValue]="c.id">{{c.nombre}}</option>}</select></label>
+              <label>Vehículo disponible<select name="vehiculoId" [(ngModel)]="rentaForm.vehiculoId" required>@for(v of disponibles();track v.id){<option [ngValue]="v.id">{{v.placa}} · {{v.marca}} {{v.modelo}}</option>}</select></label>
+              <label>Fecha inicial<input type="date" name="inicio" [(ngModel)]="rentaForm.inicio" readonly required></label>
+              <label>Fecha final (inclusive)<input type="date" name="fin" [(ngModel)]="rentaForm.fin" [min]="rentaForm.inicio" required></label>
+            </div>
+            @if(vehiculoSeleccionado();as v){<div class="quote"><div><strong>Condición inicial:</strong> {{v.condicion}}<br><span class="muted">{{dias()}} día(s) · {{v.tarifa|currency:'MXN'}} / día</span></div><strong>{{total()|currency:'MXN'}}</strong></div>}
+            <div class="actions"><button type="submit" class="primary" [disabled]="!f.valid||dias()<=0||dias()>365||!vehiculoSeleccionado()||ocupada()">Confirmar renta</button><button type="button" class="secondary" (click)="mostrarRenta=false">Cancelar</button></div></form>
+          }
+          @if(devolverId!==null){
+            <form class="edit-form" (ngSubmit)="guardarDevolucion()" #f="ngForm"><h3>Registrar devolución #{{devolverId}}</h3><div class="form-grid">
+              <label>Estado al devolver<select name="estado" [(ngModel)]="devolucionForm.estadoVehiculo"><option value="DISPONIBLE">Disponible</option><option value="MANTENIMIENTO">Mantenimiento por falla</option></select></label>
+              <label>Condición final<input name="condicion" [(ngModel)]="devolucionForm.condicionFinal" required maxlength="300"></label>
+            </div><div class="actions"><button type="submit" class="primary" [disabled]="!f.valid||ocupada()">Confirmar devolución</button><button type="button" class="secondary" (click)="devolverId=null">Cancelar</button></div></form>
+          }
+          <div class="filter"><label for="filtroRenta">Filtrar por estado</label><select id="filtroRenta" [(ngModel)]="filtroRenta"><option value="TODAS">Todas</option><option value="ACTIVA">Activas</option><option value="DEVUELTA">Devueltas</option></select></div>
+          <div class="scroll-table"><table><thead><tr><th>Renta / cliente</th><th>Vehículo</th><th>Periodo</th><th>Total</th><th>Estado / devolución</th><th>Acción</th></tr></thead><tbody>
+            @for(r of rentasFiltradas();track r.id){<tr><td class="emphasis">#{{r.id}} · {{r.cliente}}<small class="block muted">{{r.empleado}}</small></td><td>{{r.vehiculo}}<small class="block muted">{{r.condicionInicial}}</small></td><td>{{r.inicio}} – {{r.fin}}</td><td>{{r.total|currency:'MXN'}}</td><td><span class="status" [attr.data-estado]="r.estado">{{etiqueta(r.estado)}}</span>@if(r.fechaDevolucion){<small class="block">{{r.fechaDevolucion}} · {{r.condicionFinal}}</small>}</td><td>@if(r.estado==='ACTIVA'){<button class="text-button" (click)="abrirDevolucion(r)">Devolver</button>}@else{—}</td></tr>}
+            @empty{<tr><td colspan="6" class="empty">No hay rentas para mostrar.</td></tr>}
+          </tbody></table></div>
+        </section>
+      }
+      <footer>Academia AXITY · Sistema local de evaluación · Erick Garibaldi</footer>
+    </main>
+  </div>
+}
